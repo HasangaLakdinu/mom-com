@@ -10,7 +10,7 @@
     body {
       font-family: "Noto Sans Sinhala", sans-serif;
       text-align: center;
-      padding: 40px;
+      padding: 30px;
       background: #f5f5f5;
       color: #222;
     }
@@ -35,19 +35,26 @@
       margin-bottom: 10px;
       word-wrap: break-word;
       line-height: 1.5;
+      position: relative;
     }
     .message time {
       display: block;
       font-size: 0.85rem;
       color: #555;
-      margin-top: 4px;
+      margin-top: 6px;
     }
-    a {
+    .listen-btn {
+      background: none;
+      border: none;
       color: #007aff;
-      text-decoration: none;
+      cursor: pointer;
+      font-size: 1.2rem;
+      position: absolute;
+      right: 10px;
+      top: 10px;
     }
-    a:hover {
-      text-decoration: underline;
+    .listen-btn:hover {
+      color: #0051a3;
     }
   </style>
 </head>
@@ -63,7 +70,7 @@
 
     const messagesDiv = document.getElementById('messages');
 
-    // 🔗 URLs වලට clickable links එකතු කිරීම
+    // 🔗 Convert links to clickable
     function linkify(text) {
       const urlPattern = /(\b(https?:\/\/|www\.)[^\s]+)/gi;
       return text.replace(urlPattern, (url) => {
@@ -72,7 +79,26 @@
       });
     }
 
-    // 🧩 පණිවිඩ පෙන්වන්න
+    // 🕒 Manual Sinhala date formatter
+    function formatSinhalaDate(dateStr) {
+      const date = new Date(dateStr);
+      const days = ["ඉරිදා", "සඳුදා", "අඟහරුවාදා", "බදාදා", "බ්‍රහස්පතින්දා", "සිකුරාදා", "සෙනසුරාදා"];
+      const months = ["ජනවාරි", "පෙබරවාරි", "මාර්තු", "අප්‍රේල්", "මැයි", "ජූනි", "ජූලි", "අගෝස්තු", "සැප්තැම්බර්", "ඔක්තෝබර්", "නොවැම්බර්", "දෙසැම්බර්"];
+
+      const dayName = days[date.getDay()];
+      const monthName = months[date.getMonth()];
+      const day = date.getDate();
+      const year = date.getFullYear();
+
+      const hours = date.getHours();
+      const minutes = date.getMinutes().toString().padStart(2, "0");
+      const ampm = hours >= 12 ? "ප.ව." : "පෙ.ව.";
+      const hour12 = hours % 12 || 12;
+
+      return `${dayName}, ${monthName} ${day}, ${year} ${ampm} ${hour12}:${minutes}`;
+    }
+
+    // 🧩 Render messages
     function renderMessages(data) {
       messagesDiv.innerHTML = '';
       if (!data || data.length === 0) {
@@ -85,15 +111,10 @@
         div.className = 'message';
         const safeText = linkify(msg.text);
 
-        // Sinhala date & time
-        const sinhalaTime = msg.created_at
-          ? new Date(msg.created_at).toLocaleString('si-LK', {
-              dateStyle: 'full',
-              timeStyle: 'short'
-            })
-          : '';
+        const sinhalaTime = msg.created_at ? formatSinhalaDate(msg.created_at) : '';
 
         div.innerHTML = `
+          <button class="listen-btn" onclick="speakText('${msg.text.replace(/'/g, "\\'")}')">🔊</button>
           <div>${safeText}</div>
           ${sinhalaTime ? `<time>${sinhalaTime}</time>` : ''}
         `;
@@ -101,7 +122,7 @@
       }
     }
 
-    // 🔄 පරණ පණිවිඩ load කිරීම
+    // 🔄 Load existing messages
     async function loadMessages() {
       const { data, error } = await supabase
         .from('messages')
@@ -119,7 +140,7 @@
 
     loadMessages();
 
-    // 📡 නව පණිවිඩ real-time එකට ලබාගන්න
+    // 📡 Real-time listener
     supabase
       .channel('public:messages')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
@@ -127,21 +148,29 @@
         const div = document.createElement('div');
         div.className = 'message';
         const safeText = linkify(msg.text);
-
-        const sinhalaTime = msg.created_at
-          ? new Date(msg.created_at).toLocaleString('si-LK', {
-              dateStyle: 'full',
-              timeStyle: 'short'
-            })
-          : '';
+        const sinhalaTime = msg.created_at ? formatSinhalaDate(msg.created_at) : '';
 
         div.innerHTML = `
+          <button class="listen-btn" onclick="speakText('${msg.text.replace(/'/g, "\\'")}')">🔊</button>
           <div>${safeText}</div>
           ${sinhalaTime ? `<time>${sinhalaTime}</time>` : ''}
         `;
         messagesDiv.insertBefore(div, messagesDiv.firstChild);
       })
       .subscribe();
+
+    // 🔊 Sinhala Text-to-Speech
+    function speakText(text) {
+      if ('speechSynthesis' in window) {
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'si-LK'; // Sinhala voice (falls back to English if unavailable)
+        utter.rate = 1;
+        utter.pitch = 1;
+        speechSynthesis.speak(utter);
+      } else {
+        alert("ඔබගේ දුරකථනයේ Text-to-Speech සහාය නොමැත.");
+      }
+    }
   </script>
 </body>
 </html>
