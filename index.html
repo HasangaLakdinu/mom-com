@@ -32,12 +32,20 @@
       padding: 10px 15px;
       border-radius: 8px;
       margin-bottom: 10px;
+      word-wrap: break-word;
     }
     .message time {
       display: block;
       font-size: 0.8rem;
       color: #777;
       margin-top: 4px;
+    }
+    a {
+      color: #007aff;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
     }
   </style>
 </head>
@@ -53,7 +61,36 @@
 
     const messagesDiv = document.getElementById('messages');
 
-    // Load all messages (newest first)
+    // 🧩 Helper: convert URLs in text to clickable <a> tags
+    function linkify(text) {
+      const urlPattern = /(\b(https?:\/\/|www\.)[^\s]+)/gi;
+      return text.replace(urlPattern, (url) => {
+        const fullUrl = url.startsWith('http') ? url : `https://${url}`;
+        return `<a href="${fullUrl}" target="_blank" rel="noopener noreferrer">${url}</a>`;
+      });
+    }
+
+    // 🧩 Render messages
+    function renderMessages(data) {
+      messagesDiv.innerHTML = '';
+      if (!data || data.length === 0) {
+        messagesDiv.innerHTML = '<p>No messages yet.</p>';
+        return;
+      }
+
+      for (const msg of data) {
+        const div = document.createElement('div');
+        div.className = 'message';
+        const safeText = linkify(msg.text);
+        div.innerHTML = `
+          <div>${safeText}</div>
+          ${msg.created_at ? `<time>${new Date(msg.created_at).toLocaleString()}</time>` : ''}
+        `;
+        messagesDiv.appendChild(div);
+      }
+    }
+
+    // 🧩 Load existing messages
     async function loadMessages() {
       const { data, error } = await supabase
         .from('messages')
@@ -69,39 +106,19 @@
       renderMessages(data);
     }
 
-    // Render list of messages
-    function renderMessages(data) {
-      messagesDiv.innerHTML = '';
-      if (!data || data.length === 0) {
-        messagesDiv.innerHTML = '<p>No messages yet.</p>';
-        return;
-      }
-
-      for (const msg of data) {
-        const div = document.createElement('div');
-        div.className = 'message';
-        div.innerHTML = `
-          <strong>${msg.text}</strong>
-          ${msg.created_at ? `<time>${new Date(msg.created_at).toLocaleString()}</time>` : ''}
-        `;
-        messagesDiv.appendChild(div);
-      }
-    }
-
-    // Load on start
     loadMessages();
 
-    // Subscribe to new messages in real time
+    // 🧩 Listen for new messages
     supabase
       .channel('public:messages')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
-        // Insert new message at top
-        const newMsg = payload.new;
+        const msg = payload.new;
         const div = document.createElement('div');
         div.className = 'message';
+        const safeText = linkify(msg.text);
         div.innerHTML = `
-          <strong>${newMsg.text}</strong>
-          ${newMsg.created_at ? `<time>${new Date(newMsg.created_at).toLocaleString()}</time>` : ''}
+          <div>${safeText}</div>
+          ${msg.created_at ? `<time>${new Date(msg.created_at).toLocaleString()}</time>` : ''}
         `;
         messagesDiv.insertBefore(div, messagesDiv.firstChild);
       })
