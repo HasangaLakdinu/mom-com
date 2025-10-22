@@ -1,17 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="si">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Message From Hasanga 💌</title>
+  <title>🩵 හසංගගෙන් පණිවිඩ</title>
   <link rel="manifest" href="manifest.json">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body {
-      font-family: sans-serif;
+      font-family: "Noto Sans Sinhala", sans-serif;
       text-align: center;
       padding: 40px;
       background: #f5f5f5;
+      color: #222;
     }
     h2 {
       margin-bottom: 20px;
@@ -33,11 +34,12 @@
       border-radius: 8px;
       margin-bottom: 10px;
       word-wrap: break-word;
+      line-height: 1.5;
     }
     .message time {
       display: block;
-      font-size: 0.8rem;
-      color: #777;
+      font-size: 0.85rem;
+      color: #555;
       margin-top: 4px;
     }
     a {
@@ -50,8 +52,8 @@
   </style>
 </head>
 <body>
-  <h2>📩 Messages from Hasanga</h2>
-  <div id="messages">Loading messages...</div>
+  <h2>💌 හසංගගෙන් ලැබුණු පණිවිඩ</h2>
+  <div id="messages">පණිවිඩ පූරණය වෙමින්...</div>
 
   <script>
     const supabase = window.supabase.createClient(
@@ -61,7 +63,7 @@
 
     const messagesDiv = document.getElementById('messages');
 
-    // 🧩 Helper: convert URLs in text to clickable <a> tags
+    // 🔗 URLs වලට clickable links එකතු කිරීම
     function linkify(text) {
       const urlPattern = /(\b(https?:\/\/|www\.)[^\s]+)/gi;
       return text.replace(urlPattern, (url) => {
@@ -70,11 +72,11 @@
       });
     }
 
-    // 🧩 Render messages
+    // 🧩 පණිවිඩ පෙන්වන්න
     function renderMessages(data) {
       messagesDiv.innerHTML = '';
       if (!data || data.length === 0) {
-        messagesDiv.innerHTML = '<p>No messages yet.</p>';
+        messagesDiv.innerHTML = '<p>පණිවිඩ මෙතෙක් නැත.</p>';
         return;
       }
 
@@ -82,15 +84,24 @@
         const div = document.createElement('div');
         div.className = 'message';
         const safeText = linkify(msg.text);
+
+        // Sinhala date & time
+        const sinhalaTime = msg.created_at
+          ? new Date(msg.created_at).toLocaleString('si-LK', {
+              dateStyle: 'full',
+              timeStyle: 'short'
+            })
+          : '';
+
         div.innerHTML = `
           <div>${safeText}</div>
-          ${msg.created_at ? `<time>${new Date(msg.created_at).toLocaleString()}</time>` : ''}
+          ${sinhalaTime ? `<time>${sinhalaTime}</time>` : ''}
         `;
         messagesDiv.appendChild(div);
       }
     }
 
-    // 🧩 Load existing messages
+    // 🔄 පරණ පණිවිඩ load කිරීම
     async function loadMessages() {
       const { data, error } = await supabase
         .from('messages')
@@ -98,7 +109,7 @@
         .order('id', { ascending: false });
 
       if (error) {
-        messagesDiv.innerText = 'Error loading messages.';
+        messagesDiv.innerText = 'පණිවිඩ පූරණය කිරීමේදී දෝෂයක් ඇතිවිය.';
         console.error(error);
         return;
       }
@@ -108,7 +119,7 @@
 
     loadMessages();
 
-    // 🧩 Listen for new messages
+    // 📡 නව පණිවිඩ real-time එකට ලබාගන්න
     supabase
       .channel('public:messages')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
@@ -116,9 +127,17 @@
         const div = document.createElement('div');
         div.className = 'message';
         const safeText = linkify(msg.text);
+
+        const sinhalaTime = msg.created_at
+          ? new Date(msg.created_at).toLocaleString('si-LK', {
+              dateStyle: 'full',
+              timeStyle: 'short'
+            })
+          : '';
+
         div.innerHTML = `
           <div>${safeText}</div>
-          ${msg.created_at ? `<time>${new Date(msg.created_at).toLocaleString()}</time>` : ''}
+          ${sinhalaTime ? `<time>${sinhalaTime}</time>` : ''}
         `;
         messagesDiv.insertBefore(div, messagesDiv.firstChild);
       })
