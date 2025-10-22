@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Message From Hasanga 💌</title>
+  <link rel="manifest" href="manifest.json">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: sans-serif;
+      text-align: center;
+      padding: 40px;
+      background: #f5f5f5;
+    }
+    h2 {
+      margin-bottom: 20px;
+    }
+    #messages {
+      max-width: 600px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      text-align: left;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .message {
+      background: #e9f5ff;
+      padding: 10px 15px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+    .message time {
+      display: block;
+      font-size: 0.8rem;
+      color: #777;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h2>📩 Messages from Hasanga</h2>
+  <div id="messages">Loading messages...</div>
+
+  <script>
+    const supabase = window.supabase.createClient(
+      'https://znokvxigizxvxeahdtwv.supabase.co',
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpub2t2eGlnaXp4dnhlYWhkdHd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA5OTQzMTYsImV4cCI6MjA3NjU3MDMxNn0.59Ym6TZwvX8hEibecldUusGTA3FNILbaCN_JcKOrq3k'
+    );
+
+    const messagesDiv = document.getElementById('messages');
+
+    // Load all messages (newest first)
+    async function loadMessages() {
+      const { data, error } = await supabase
+        .from('messages')
+        .select('*')
+        .order('id', { ascending: false });
+
+      if (error) {
+        messagesDiv.innerText = 'Error loading messages.';
+        console.error(error);
+        return;
+      }
+
+      renderMessages(data);
+    }
+
+    // Render list of messages
+    function renderMessages(data) {
+      messagesDiv.innerHTML = '';
+      if (!data || data.length === 0) {
+        messagesDiv.innerHTML = '<p>No messages yet.</p>';
+        return;
+      }
+
+      for (const msg of data) {
+        const div = document.createElement('div');
+        div.className = 'message';
+        div.innerHTML = `
+          <strong>${msg.text}</strong>
+          ${msg.created_at ? `<time>${new Date(msg.created_at).toLocaleString()}</time>` : ''}
+        `;
+        messagesDiv.appendChild(div);
+      }
+    }
+
+    // Load on start
+    loadMessages();
+
+    // Subscribe to new messages in real time
+    supabase
+      .channel('public:messages')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
+        // Insert new message at top
+        const newMsg = payload.new;
+        const div = document.createElement('div');
+        div.className = 'message';
+        div.innerHTML = `
+          <strong>${newMsg.text}</strong>
+          ${newMsg.created_at ? `<time>${new Date(newMsg.created_at).toLocaleString()}</time>` : ''}
+        `;
+        messagesDiv.insertBefore(div, messagesDiv.firstChild);
+      })
+      .subscribe();
+  </script>
+</body>
+</html>
